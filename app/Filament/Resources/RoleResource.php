@@ -18,7 +18,11 @@ class RoleResource extends Resource
     protected static string|\UnitEnum|null $navigationGroup = 'Administration';
     protected static ?string $navigationLabel = 'Roles & permissions';
 
-    public static function canDelete($record): bool { return $record->name !== 'Super Admin' && parent::canDelete($record); }
+    public static function canDelete($record): bool
+    {
+        return $record->name !== 'Super Admin'
+            && (auth()->user()?->can(static::$perm) ?? false);
+    }
 
     public static function form(Schema $schema): Schema
     {
