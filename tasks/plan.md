@@ -75,11 +75,11 @@
 - Consumes: Filament’s existing `/admin` panel, Spatie roles/permissions, and the user panel-access predicate.
 - Produces: resource authorization enforced on direct actions as well as navigation visibility; Super Admin role deletion remains denied.
 
-- [ ] **Step 1: Write `AdminAccessTest` cases.** Assert guests are sent to login; inactive users, users without `panel.access`, and users with only `panel.access` cannot enter; an active user with `panel.access` and one approved management permission can enter; a user without `settings.manage` cannot mutate User or Role resources; `Super Admin` cannot be deleted through the resource action.
-- [ ] **Step 2: Run `composer test -- --filter=AdminAccessTest`;** expected result before implementation is failure on any missing gate or unsupported test route.
-- [ ] **Step 3: Implement the minimal model/resource authorization changes.** Keep existing dotted permission names and server-side checks.
-- [ ] **Step 4: Run the targeted test and full `composer test`;** both must pass.
-- [ ] **Step 5: Commit** as `fix: enforce admin resource permissions`.
+- [x] **Step 1: Write `AdminAccessTest` cases.** Assert guests are sent to login; inactive users, users without `panel.access`, and users with only `panel.access` cannot enter; an active user with `panel.access` and one approved management permission can enter; a user without `settings.manage` cannot mutate User or Role resources; `Super Admin` cannot be deleted through the resource action.
+- [x] **Step 2: Run `composer test -- --filter=AdminAccessTest`;** expected result before implementation is failure on any missing gate or unsupported test route.
+- [x] **Step 3: Implement the minimal model/resource authorization changes.** Keep existing dotted permission names and server-side checks.
+- [x] **Step 4: Run the targeted test and full `composer test`;** targeted passed (9 tests / 30 assertions) and full passed (11 tests / 32 assertions).
+- [x] **Step 5: Commit** as `fix: enforce admin resource permissions` (`990fcde`).
 
 ## Task 3: Protect user and Super Admin lifecycle actions
 

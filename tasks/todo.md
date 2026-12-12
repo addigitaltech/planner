@@ -8,7 +8,7 @@ Completed tasks are checked. Each implementation task follows its own test, inde
 
 ## Identity and admin
 
-- [ ] 2. Enforce panel and role-resource gates.
+- [x] 2. Enforce panel and role-resource gates.
 - [ ] 3. Protect user and Super Admin lifecycle actions.
 - [ ] 4. Make preview-seed target checks independently testable.
 
