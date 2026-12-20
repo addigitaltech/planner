@@ -138,6 +138,10 @@ class Planner extends Component
 
     public function go(int $step): void
     {
+        if ($step < 1 || $step > 4 || $step > $this->step + 1) {
+            $this->notice = 'That planner step is not available.';
+            return;
+        }
         if ($step >= 3 && $this->step === 2) {
             $res = $this->resolved();
             $missing = false;

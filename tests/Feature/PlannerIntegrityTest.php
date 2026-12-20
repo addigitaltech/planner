@@ -36,6 +36,18 @@ class PlannerIntegrityTest extends TestCase
         ];
     }
 
+    public function test_planner_cannot_skip_to_or_forge_the_success_step(): void
+    {
+        Livewire::test(Planner::class)
+            ->set('chosen', ['category:1'])
+            ->call('go', 4)
+            ->assertSet('step', 1)
+            ->assertSet('notice', 'That planner step is not available.')
+            ->call('go', 5)
+            ->assertSet('step', 1)
+            ->assertSet('notice', 'That planner step is not available.');
+    }
+
     public function test_submission_cannot_bypass_project_type_selection(): void
     {
         $component = Livewire::test(Planner::class);
