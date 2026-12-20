@@ -6,7 +6,7 @@ A Laravel application for presenting web/software packages, collecting project r
 
 The Composer lock resolves Laravel **13.44.1**, Filament **5.12.3**, Livewire **4.4.10**, Spatie Laravel Permission **8.5.2**, and Laravel DomPDF **3.1.2**. The application requires PHP **8.3+** and extensions including `ctype`, `curl`, `dom`, `fileinfo`, `gd`, `intl`, `mbstring`, `openssl`, `pdo`, `tokenizer`, `xml`, and `zip`. The production cPanel configuration is documented separately in [`deploy/README-CPANEL.md`](deploy/README-CPANEL.md).
 
-The original overlay targeted Laravel 11, Filament 3, Livewire 3, and Tailwind 3. The integrated code was upgraded to the locked stack above. Local regression and release QA are recorded in the prior task artifacts; the Render + Neon PostgreSQL deployment is a separate compatibility test.
+The original overlay targeted Laravel 11, Filament 3, Livewire 3, and Tailwind 3. The integrated code was upgraded to the locked stack above. Regression coverage is maintained in `tests/Feature`; CI runs the suite and forward migrations against PostgreSQL 16 to catch issues relevant to Neon.
 
 ## Preserved Planner functionality
 
@@ -23,7 +23,7 @@ The original overlay targeted Laravel 11, Filament 3, Livewire 3, and Tailwind 3
 
 `render.yaml` and `Dockerfile` define an isolated Render Free Docker service backed by a separate Neon PostgreSQL project. The Render image builds locked Composer and npm dependencies, serves only Laravel's `public/` directory, and uses a patched PHP 8.4 image. Render generates the preview key at runtime; Neon connection credentials are entered as the protected `DB_URL` secret, never committed.
 
-The startup script runs only forward migrations against the configured Neon database. It does not seed catalogue data, create an administrator, or enable payment gateways. Review [`deploy/README-Render-Neon.md`](deploy/README-Render-Neon.md) for setup and smoke tests. The prior local release QA used SQLite and MariaDB; PostgreSQL/Neon compatibility remains a separate test until the preview's migrations and smoke tests pass.
+The startup script runs only forward migrations against the configured Neon database. It does not seed catalogue data, create an administrator, or enable payment gateways. Review [`deploy/README-Render-Neon.md`](deploy/README-Render-Neon.md) for setup and smoke tests. A local PostgreSQL 16 migration and feature-test run validates database-engine compatibility; the protected production Neon database is not used by local tests.
 
 Render Free services sleep after 15 minutes without traffic, and their local files are ephemeral. Neon Free compute scales to zero after five minutes. This environment is for preview only, not production. Uploaded files can disappear when Render sleeps or redeploys.
 
@@ -37,10 +37,10 @@ npm ci
 npm run build
 php artisan package:discover
 php artisan route:list
-php artisan test
+APP_ENV=testing php artisan test
 ```
 
-The current test configuration uses an in-memory SQLite database, so `pdo_sqlite` is required for `php artisan test`. Also verify forward migrations on a disposable database matching the target engine before release. Never connect local tests to a production database.
+The default test configuration uses an in-memory SQLite database, so `pdo_sqlite` is required. For PostgreSQL compatibility testing, provide a disposable PostgreSQL database and set `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` before running `APP_ENV=testing php artisan test`. The GitHub Actions workflow performs this PostgreSQL run automatically. Never connect local tests to the production Neon database.
 
 ## Security and operations
 

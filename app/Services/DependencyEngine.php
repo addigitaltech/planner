@@ -25,6 +25,10 @@ class DependencyEngine
     /** @param string[] $chosen user-chosen node keys; $excluded = auto_select items the user opted out of */
     public function resolve(array $chosen, array $excluded = []): array
     {
+        // Component properties are client-controlled; only accept known key shapes.
+        $chosen = array_values(array_unique(array_filter($chosen, fn ($key) =>
+            is_string($key) && preg_match('/^(category|page|feature):[1-9][0-9]*$/D', $key) === 1
+        )));
         $origin = []; $queue = [];
         foreach ($chosen as $k) { $origin[$k] = 'user'; $queue[] = $k; }
         $recommended = []; $conflicts = [];

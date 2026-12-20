@@ -46,10 +46,22 @@ class Planner extends Component
 
     private function resolved(): array
     {
-        $res = $this->engine()->resolve($this->chosen, $this->excluded);
-        $cats = $this->ids($res['selected'], 'category');
-        foreach (DB::table('category_pages')->whereIn('category_id', $cats)->where('is_required', true)->pluck('page_id') as $pid) {
-            if (! in_array("page:$pid", $res['selected'], true)) { $res['selected'][] = "page:$pid"; $res['origin']["page:$pid"] = 'mandatory'; }
+        $engine = $this->engine();
+        $seed = $this->chosen;
+        $res = $engine->resolve($seed, $this->excluded);
+
+        // Required pages can themselves pull mandatory/auto-selected children.
+        do {
+            $previousCount = count($seed);
+            $cats = $this->ids($res['selected'], 'category');
+            $required = DB::table('category_pages')->whereIn('category_id', $cats)
+                ->where('is_required', true)->pluck('page_id')->map(fn ($id) => 'page:' . $id)->all();
+            $seed = array_values(array_unique([...$seed, ...$required]));
+            $res = $engine->resolve($seed, $this->excluded);
+        } while (count($seed) > $previousCount);
+
+        foreach ($seed as $key) {
+            if (! in_array($key, $this->chosen, true)) $res['origin'][$key] = 'mandatory';
         }
         return $res;
     }
@@ -68,6 +80,10 @@ class Planner extends Component
     public function toggle(string $key): void
     {
         $this->notice = null;
+        if (preg_match('/^(category|page|feature):[1-9][0-9]*$/D', $key) !== 1) {
+            $this->notice = 'That selection is not available.';
+            return;
+        }
         $res = $this->resolved();
         if (! in_array($key, $this->chosen, true) && in_array($key, $res['selected'], true)) {
             // auto-added item: mandatory ones are locked, auto_select ones can be opted out of
@@ -127,7 +143,11 @@ class Planner extends Component
             $missing = false;
             foreach ($this->visibleQuestions($this->ids($res['selected'], 'category')) as $q) {
                 $has = $q->type === 'file' ? isset($this->uploads[$q->id]) : filled($this->answers[$q->id] ?? null);
-                if ($q->is_required && ! $has) { $this->addError("answers.{$q->id}", 'This question is required.'); $missing = true; }
+                if ($q->is_required && ! $has) {
+                    $field = $q->type === 'file' ? "uploads.{$q->id}" : "answers.{$q->id}";
+                    $this->addError($field, 'This question is required.');
+                    $missing = true;
+                }
             }
             if ($missing) { $this->notice = 'Please answer the required questions.'; return; }
         }
@@ -169,6 +189,25 @@ class Planner extends Component
             $this->reference = $existing->reference; $this->step = 5; return;
         }
         $res = $this->resolved();
+        if (! $this->ids($res['selected'], 'category')) {
+            $this->notice = 'Choose at least one project type before submitting.';
+            return;
+        }
+        $missing = false;
+        foreach ($this->visibleQuestions($this->ids($res['selected'], 'category')) as $question) {
+            $hasAnswer = $question->type === 'file'
+                ? isset($this->uploads[$question->id])
+                : filled($this->answers[$question->id] ?? null);
+            if ($question->is_required && ! $hasAnswer) {
+                $field = $question->type === 'file' ? "uploads.{$question->id}" : "answers.{$question->id}";
+                $this->addError($field, 'This question is required.');
+                $missing = true;
+            }
+        }
+        if ($missing) {
+            $this->notice = 'Please answer the required questions.';
+            return;
+        }
         if ($problems = $this->engine()->validate($res['selected'])) { $this->notice = 'Invalid configuration: ' . implode('; ', $problems); return; }
         $quote = app(PricingEngine::class)->quote($this->selection($res));   // recalculated on the server
         if ($quote['rejected']) { $this->notice = 'Some selected items are no longer available. Please review your selection.'; return; }

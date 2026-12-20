@@ -58,7 +58,9 @@ class PricingEngine
         $best = null;
         foreach (Discount::where('is_active', true)->get() as $d) {  // best single generic discount, no stacking of generic ones
             if (($d->min_items && $count < $d->min_items) || ($d->starts_at && now()->lt($d->starts_at)) || ($d->ends_at && now()->gt($d->ends_at))) continue;
-            $amt = $d->type === 'percent' ? (int) round($afterPkg * min($d->value, 100) / 100) : (int) $d->value;
+            $amt = $d->type === 'percent'
+                ? (int) round($afterPkg * min($d->value, 100) / 100)
+                : min(max(0, $afterPkg), (int) $d->value);
             if (! $best || $amt > $best['amount']) $best = ['label' => $d->name, 'amount' => $amt];
         }
         if ($best && $best['amount'] > 0) $discounts[] = $best;

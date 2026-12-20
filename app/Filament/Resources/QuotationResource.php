@@ -12,6 +12,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -24,6 +25,12 @@ class QuotationResource extends Resource
     protected static string|\UnitEnum|null $navigationGroup = 'Sales';
 
     public static function canCreate(): bool { return false; }
+
+    public static function canEdit(Model $record): bool
+    {
+        // An accepted quotation is the source of the project's contract value.
+        return $record->status !== 'accepted';
+    }
 
     public static function form(Schema $schema): Schema
     {

@@ -39,23 +39,46 @@ class PaymentService
     {
         $project = $q->project;
         if (! $project) return 0;
+        $pendingPayment = $project->payments()->where('status', 'pending')->first();
+        if ($pendingPayment) return (int) $pendingPayment->amount;
         $paid = $project->paid();
         $outstanding = max(0, $project->contract_value - $paid);
         $target = intdiv($q->total * (int) Setting::get('deposit_percent', config('payments.deposit_percent')), 100);
-        return min($outstanding, $paid < $target ? $target - $paid : $outstanding);
+        return min($outstanding, max(0, $paid < $target ? $target - $paid : $outstanding));
     }
 
     /** Creates a pending payment and returns the gateway checkout URL. */
     public function start(Quotation $q, string $gateway, ?int $amount = null): string
     {
         abort_unless($q->status === 'accepted' && $q->project, 409, 'Quotation is not accepted yet.');
-        $amount = $amount ?? $this->depositFor($q);
-        abort_if($amount <= 0, 422, 'Nothing left to pay.');
         $g = $this->gateway($gateway);
-        $p = Payment::create(['project_id' => $q->project->id, 'amount' => $amount, 'method' => $gateway, 'status' => 'pending',
-            'gateway_reference' => 'ADT-PAY-' . $q->project->id . '-' . Str::upper(Str::random(10))]);
+        $p = DB::transaction(function () use ($q, $gateway, $amount) {
+            // Serialize checkout creation on the project row (including on PostgreSQL/Neon).
+            $project = $q->project()->lockForUpdate()->firstOrFail();
+            $pending = $project->payments()->where('status', 'pending')->lockForUpdate()->first();
+            if ($pending) {
+                abort_unless($pending->method === $gateway, 409, 'A payment checkout is already in progress. Continue that checkout or ask staff to review it.');
+                return $pending; // retries reuse the same provider reference and reserved amount
+            }
+
+            $paid = $project->paid();
+            $available = max(0, $project->contract_value - $paid);
+            $target = intdiv($q->total * (int) Setting::get('deposit_percent', config('payments.deposit_percent')), 100);
+            $due = $paid < $target ? min($available, $target - $paid) : $available;
+            $charge = $amount ?? $due;
+            abort_if($charge <= 0, 422, 'Nothing left to pay.');
+            abort_if($charge > $available, 422, 'Payment exceeds the outstanding contract balance.');
+
+            return Payment::create(['project_id' => $project->id, 'amount' => $charge, 'method' => $gateway, 'status' => 'pending',
+                'gateway_reference' => 'ADT-PAY-' . $project->id . '-' . Str::upper(Str::random(10))]);
+        });
         $c = $q->enquiry->client;
-        return $g->initialize($p, $c->email, $c->full_name, route('payment.callback', $gateway));
+        try {
+            return $g->initialize($p, $c->email, $c->full_name, route('payment.callback', $gateway));
+        } catch (\Throwable $exception) {
+            $p->update(['status' => 'failed']);
+            throw $exception;
+        }
     }
 
     /** Idempotent: safe to call from the webhook AND the browser callback, any number of times. */
