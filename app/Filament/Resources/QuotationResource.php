@@ -29,7 +29,7 @@ class QuotationResource extends Resource
     public static function canEdit(Model $record): bool
     {
         // An accepted quotation is the source of the project's contract value.
-        return $record->status !== 'accepted';
+        return $record->status !== 'accepted' && (auth()->user()?->can(static::$perm) ?? false);
     }
 
     public static function form(Schema $schema): Schema

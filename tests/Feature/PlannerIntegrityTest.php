@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Planner;
+use App\Filament\Resources\QuotationResource;
 use App\Models\Client;
 use App\Models\Discount;
 use App\Models\Enquiry;
@@ -10,6 +11,8 @@ use App\Models\Project;
 use App\Models\PriceVersion;
 use App\Models\Quotation;
 use App\Models\Setting;
+use App\Models\User;
+use Spatie\Permission\Models\Permission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -153,5 +156,21 @@ class PlannerIntegrityTest extends TestCase
         $this->assertDatabaseHas('payments', ['amount' => 50000, 'status' => 'pending']);
         Http::assertSentCount(2);
         Http::assertSent(fn ($request) => $request['reference'] === DB::table('payments')->value('gateway_reference'));
+    }
+
+    public function test_accepted_quotation_edit_is_blocked_without_removing_permission_checks(): void
+    {
+        $this->assertFalse(QuotationResource::canEdit(new Quotation(['status' => 'draft'])));
+
+        $permission = Permission::create(['name' => 'quotations.manage', 'guard_name' => 'web']);
+        $user = User::create([
+            'name' => 'Permission Test', 'email' => 'permissions@example.test',
+            'password' => 'test-password', 'is_active' => true,
+        ]);
+        $user->givePermissionTo($permission);
+        $this->actingAs($user);
+
+        $this->assertTrue(QuotationResource::canEdit(new Quotation(['status' => 'draft'])));
+        $this->assertFalse(QuotationResource::canEdit(new Quotation(['status' => 'accepted'])));
     }
 }
